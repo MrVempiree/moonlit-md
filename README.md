@@ -10,6 +10,7 @@ A Vempire-themed markdown editor with a safe live preview, word count, reading t
 - Safe by design: raw HTML is escaped first, so `<script>` and friends never pass through
 - Supports headings, **bold**, *italic*, inline code, fenced code blocks, links, lists, and blockquotes
 - Word count, reading time, character and line stats update in real time
+- **Persistence** — the document is saved to `localStorage` as you type and restored on reload (Clear saves an empty document, so a cleared editor stays cleared); if storage is unavailable the editor still works
 - Download the rendered output as a standalone HTML file, or copy the HTML to the clipboard
 - Dark crimson/black glass UI with bat motifs — no build step, no dependencies
 
@@ -30,7 +31,7 @@ node --check app.js
 node --test
 ```
 
-The tests cover rendering basics (headings, emphasis, code, links, lists, blockquotes), HTML escaping (including `<script>` injection attempts), word counting, and reading-time estimation.
+The tests cover rendering basics (headings, emphasis, code, links, lists, blockquotes), HTML escaping (including `<script>` injection attempts), word counting, reading-time estimation, and localStorage persistence (save/restore round-trip, cleared-editor restore, and unavailable storage).
 
 ## License
 

@@ -160,6 +160,12 @@ textarea {
   font-size: 0.9rem;
 }
 
+.save-state {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .preview {
   flex: 1;
   border-radius: 12px;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { renderMarkdown, countWords, readingTime, buildExportHtml, escapeHtml } from "../app.js";
+import { renderMarkdown, countWords, readingTime, buildExportHtml, escapeHtml, saveDocument, loadDocument, STORAGE_KEY } from "../app.js";
 
 test("renders headings at the right level", () => {
   assert.equal(renderMarkdown("# Title"), "<h1>Title</h1>");
@@ -98,4 +98,54 @@ test("buildExportHtml wraps rendered output in a standalone document", () => {
   assert.ok(html.includes("<title>My &lt;Title&gt;</title>"));
   assert.ok(html.includes("<h1>Hi</h1>"));
   assert.ok(!html.includes("<script>alert"));
+});
+
+function fakeStorage() {
+  const data = new Map();
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
+
+test("persistence round-trips a document through storage", () => {
+  const storage = fakeStorage();
+  assert.equal(loadDocument(storage), null); // nothing saved yet
+  assert.equal(saveDocument(storage, "# Hello\n\nSome **bold** text"), true);
+  assert.equal(loadDocument(storage), "# Hello\n\nSome **bold** text");
+  // Saving an empty document is a real save (cleared editor), not "nothing".
+  assert.equal(saveDocument(storage, ""), true);
+  assert.equal(loadDocument(storage), "");
+});
+
+test("persistence survives a renderer round-trip: saved text renders the same", () => {
+  const storage = fakeStorage();
+  const doc = "# Title\n\n<script>alert(1)</script>";
+  saveDocument(storage, doc);
+  const restored = loadDocument(storage);
+  assert.equal(renderMarkdown(restored), renderMarkdown(doc));
+  assert.ok(!renderMarkdown(restored).includes("<script>"));
+});
+
+test("persistence tolerates unavailable or throwing storage", () => {
+  assert.equal(loadDocument(null), null);
+  assert.equal(loadDocument(undefined), null);
+  assert.equal(saveDocument(null, "x"), false);
+  const broken = {
+    getItem: () => { throw new Error("denied"); },
+    setItem: () => { throw new Error("denied"); },
+  };
+  assert.equal(loadDocument(broken), null);
+  assert.equal(saveDocument(broken, "x"), false);
+  // A storage object with no getItem/setItem at all is also tolerated.
+  assert.equal(loadDocument({}), null);
+  assert.equal(saveDocument({}, "x"), false);
+});
+
+test("persistence uses a single stable storage key", () => {
+  assert.equal(STORAGE_KEY, "moonlit-md-document-v1");
+  const storage = fakeStorage();
+  saveDocument(storage, "doc");
+  assert.equal(storage.getItem(STORAGE_KEY), "doc");
 });

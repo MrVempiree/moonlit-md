@@ -177,6 +177,39 @@ export function readingTime(text) {
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 }
 
+export const STORAGE_KEY = "moonlit-md-document-v1";
+
+/**
+ * Persist the document to a storage object (localStorage in the browser).
+ * `storage` is injectable so tests can pass a fake. Failures (private
+ * mode, full quota, unavailable storage) are swallowed: the editor keeps
+ * working, it just will not restore next time. Returns true on success.
+ */
+export function saveDocument(storage, markdown) {
+  if (!storage || typeof storage.setItem !== "function") return false;
+  try {
+    storage.setItem(STORAGE_KEY, typeof markdown === "string" ? markdown : "");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Restore a previously saved document. Returns the saved string (which
+ * may be "" if the user cleared the editor), or null when nothing was
+ * ever saved or storage is unavailable/corrupt.
+ */
+export function loadDocument(storage) {
+  if (!storage || typeof storage.getItem !== "function") return null;
+  try {
+    const saved = storage.getItem(STORAGE_KEY);
+    return typeof saved === "string" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Wrap rendered body HTML in a complete standalone document for export. */
 export function buildExportHtml(markdown, title = "moonlit-md export") {
   const body = renderMarkdown(markdown);
@@ -229,6 +262,16 @@ if (typeof document !== "undefined") {
   const clearButton = document.querySelector("#clear");
 
   if (editor && preview) {
+    const saveState = document.querySelector("#save-state");
+    const persist = () => {
+      const ok = saveDocument(localStorage, editor.value);
+      if (saveState) {
+        saveState.textContent = ok
+          ? `Saved locally · ${new Date().toLocaleTimeString()}`
+          : "Not saved — browser storage unavailable";
+      }
+    };
+
     const update = () => {
       const source = editor.value;
       preview.innerHTML = renderMarkdown(source);
@@ -240,9 +283,15 @@ if (typeof document !== "undefined") {
       }
     };
 
-    editor.addEventListener("input", update);
-    editor.value = SAMPLE_MARKDOWN;
+    editor.addEventListener("input", () => {
+      update();
+      persist();
+    });
+    // Restore the saved document when there is one; otherwise the sample.
+    const saved = loadDocument(localStorage);
+    editor.value = saved !== null ? saved : SAMPLE_MARKDOWN;
     update();
+    if (saved !== null && saveState) saveState.textContent = "Restored your saved document";
 
     downloadButton?.addEventListener("click", () => {
       const html = buildExportHtml(editor.value);
@@ -270,12 +319,14 @@ if (typeof document !== "undefined") {
     sampleButton?.addEventListener("click", () => {
       editor.value = SAMPLE_MARKDOWN;
       update();
+      persist();
       editor.focus();
     });
 
     clearButton?.addEventListener("click", () => {
       editor.value = "";
       update();
+      persist();
       editor.focus();
     });
   }
