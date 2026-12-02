@@ -17,8 +17,22 @@ export function escapeHtml(text) {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * ASCII control characters (U+0000–U+001F, U+007F). Browsers and URL
+ * parsers silently drop or normalise some of these inside a URL, so a
+ * scheme check run on the raw string can disagree with what the browser
+ * actually navigates to (e.g. "java\tscript:" vs "javascript:"). They are
+ * stripped before any scheme check, and stripped from the href that is
+ * actually emitted, so the checked value and the emitted value agree.
+ */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
+
+function stripControlChars(value) {
+  return value.replace(CONTROL_CHARS, "");
+}
+
 function isSafeUrl(url) {
-  const trimmed = url.trim();
+  const trimmed = stripControlChars(url).trim();
   if (trimmed === "") return false;
   // Block scriptable / data schemes outright.
   if (/^(javascript|data|vbscript):/i.test(trimmed)) return false;
@@ -46,7 +60,10 @@ function renderInline(rawText) {
   // Links: [label](url)
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label, url) => {
     if (!isSafeUrl(url)) return label;
-    return `<a href="${url}" rel="noopener noreferrer">${label}</a>`;
+    // Emit the sanitised URL, not the raw capture: a control character
+    // must never survive into the href even when the check passed.
+    const safeUrl = stripControlChars(url);
+    return `<a href="${safeUrl}" rel="noopener noreferrer">${label}</a>`;
   });
 
   // Bold before italic so ** is not consumed as two single asterisks.
@@ -84,7 +101,12 @@ function startsBlock(line) {
  */
 export function renderMarkdown(markdown) {
   if (typeof markdown !== "string") return "";
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  // Strip NUL bytes up front: inline code spans are parked internally as
+  // "\u0000<index>\u0000", so a NUL byte in the source could collide with
+  // a parked span and duplicate it in the output (e.g. "a \u00000\u0000 b
+  // `code` c" used to render the code span twice). NULs carry no meaning
+  // in Markdown text, so dropping them is safe.
+  const lines = markdown.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").split("\n");
   const blocks = [];
   let i = 0;
 

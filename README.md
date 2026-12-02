@@ -7,7 +7,7 @@ A Vempire-themed markdown editor with a safe live preview, word count, reading t
 ## Features
 
 - Live preview as you type, powered by a small hand-written markdown renderer
-- Safe by design: raw HTML is escaped first, so `<script>` and friends never pass through
+- Safe by design: raw HTML is escaped first, so `<script>` and friends never pass through; link URLs are scheme-checked after stripping ASCII control characters (so `java\tscript:` / `java\u0001script:` variants cannot smuggle a scriptable scheme), and the href actually emitted is the sanitised URL. NUL bytes are dropped from the source up front, so they cannot collide with the renderer's internal code-span placeholders.
 - Supports headings, **bold**, *italic*, inline code, fenced code blocks, links, lists, and blockquotes
 - Word count, reading time, character and line stats update in real time
 - **Persistence** — the document is saved to `localStorage` as you type and restored on reload (Clear saves an empty document, so a cleared editor stays cleared); if storage is unavailable the editor still works
